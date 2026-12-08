@@ -8,7 +8,7 @@ Online-Multiplayer-Ballerspiel auf schwebenden Himmelsinseln – komplett im Bro
 - **Online mit Freunden** (bis 8 Spieler), auch über verschiedene Netzwerke: Raum erstellen, Code oder Link teilen, beitreten. Läuft per WebRTC (PeerJS) – kein eigener Server nötig.
 - **Solo gegen Bots**, die zielen, klettern und den Greifhaken benutzen.
 - **Grosse Karte** mit 7 Ebenen, Minikarte und Gegner-Pfeilen.
-- **Greifhaken** (F / Rechtsklick) zum Hochziehen.
+- **Greifhaken** (Rechtsklick) zum Hochziehen.
 - **Waffenwahl** am Anfang: Sturmgewehr, Schrotflinte, Sniper. Vom Himmel fallen Minigun, Raketenwerfer und Laser.
 - Rückstoss – schiess Gegner von den Inseln! Killserien, XP, Level und freischaltbare Farben.
 - Selbst gezeichnete Pixelart (Canvas), keine externen Grafiken.
@@ -19,8 +19,9 @@ Online-Multiplayer-Ballerspiel auf schwebenden Himmelsinseln – komplett im Bro
 | Laufen | A / D | linker Daumen |
 | Springen (2× Doppelsprung) | W / Leertaste | linker Daumen nach oben |
 | Durch Brücken fallen | S | linker Daumen nach unten |
-| Zielen & Schiessen | Maus + Klick | rechter Daumen |
-| Greifhaken | F / Rechtsklick halten | Haken-Knopf |
+| Zielen | Maus | rechter Daumen |
+| Schiessen | Linksklick | rechter Daumen |
+| Greifhaken | Rechtsklick halten (oder F) | Haken-Knopf |
 | Waffe wählen | 1 / 2 / 3 | Tippen |
 
 ## Technik
