@@ -1,6 +1,6 @@
 # Pixel Arena
 
-Online-Multiplayer-Ballerspiel auf schwebenden Himmelsinseln – komplett im Browser, auf PC und Handy.
+Online-Multiplayer-Ballerspiel auf schwebenden Himmelsinseln – komplett im Browser.
 
 **Spielen:** https://c1llsh0t.github.io/pixel-arena/
 
@@ -14,7 +14,7 @@ Online-Multiplayer-Ballerspiel auf schwebenden Himmelsinseln – komplett im Bro
 - Selbst gezeichnete Pixelart (Canvas), keine externen Grafiken.
 
 ## Steuerung
-| | PC | Handy (quer) |
+| | PC |
 |---|---|---|
 | Laufen | A / D | linker Daumen |
 | Springen (2× Doppelsprung) | W / Leertaste | linker Daumen nach oben |
