@@ -46,8 +46,11 @@ input:focus{border-color:var(--cyan)}
 .bots{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:14px}
 .bots button{width:44px;height:44px;font:16px 'Press Start 2P';background:var(--line);color:var(--ink);border:0;box-shadow:3px 3px 0 #1b1026;cursor:pointer}
 #game{padding:0;place-items:stretch;overflow:hidden;background:#1b1026}
-#cv{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#quit{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font:9px 'Press Start 2P';background:rgba(27,16,38,.7);color:var(--mute);border:2px solid var(--line);padding:10px;cursor:pointer;min-height:40px}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:none}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:44px;font:10px 'Press Start 2P';background:var(--line);color:var(--ink);border:0;box-shadow:3px 3px 0 #1b1026;cursor:pointer}.seg button.on{background:var(--yel);color:#1b1026}
+.cfg{margin-top:10px;display:grid;gap:8px}.cfg .bots{margin-top:0}
+#pause{position:fixed;inset:0;display:none;place-items:center;background:rgba(27,16,38,.72);padding:16px}#pause.on{display:grid}#pause .card{width:min(100%,360px);text-align:center}
+#quit{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:2;font:9px 'Press Start 2P';background:rgba(27,16,38,.7);color:var(--mute);border:2px solid var(--line);padding:10px;cursor:pointer;min-height:40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -67,9 +70,14 @@ input:focus{border-color:var(--cyan)}
     <p class="or">oder Code von einem Freund eingeben</p>
     <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:4px"><button class="btn cyan" id="bJoin">Beitreten</button></div>
     <button class="btn grn" id="bSolo">Solo gegen Bots</button>
+    <div class="cfg">
+      <div class="bots"><span>Bot-Stärke</span></div>
+      <div class="seg" id="segM"><button data-v="0">Leicht</button><button data-v="1">Mittel</button><button data-v="2">Schwer</button></div>
+      <div class="bots"><span>Anzahl Bots</span><span style="display:flex;gap:10px;align-items:center"><button id="sMinus" aria-label="Weniger Bots">-</button><b id="soloN">3</b><button id="sPlus" aria-label="Mehr Bots">+</button></span></div>
+    </div>
     <p class="msg" id="msg" role="status"></p>
     <div class="stats"><div><b id="stK">0</b>Kills</div><div><b id="stW">0</b>Siege</div><div><b id="stS">0</b>Beste Serie</div></div>
-    <p class="help">PC: A/D laufen · W/Leertaste springen (2× = Doppelsprung) · S durch Brücken · Maus zielen · <b>Linksklick schiessen · Rechtsklick Greifhaken</b> (halten zieht dich hoch, auch F)<br>Handy (quer): linker Daumen laufen, nach oben = springen · rechter Daumen zielen + feuern · Haken-Knopf rechts<br>Am Anfang wählst du deine Waffe. Minigun, Raketenwerfer und Laser fallen vom Himmel. Wer runterfällt, ist raus!</p>
+    <p class="help">PC: A/D laufen · W/Leertaste springen (2× = Doppelsprung) · S durch Brücken · Maus zielen · <b>Linksklick schiessen · Rechtsklick Greifhaken</b> (halten zieht dich hoch, auch F)<br>Handy (quer): linker Daumen laufen, nach oben = springen · rechter Daumen zielen + feuern · Haken-Knopf rechts<br>Am Anfang wählst du deine Waffe. 10 Spezialwaffen fallen vom Himmel. Esc = Pause. Wer runterfällt, ist raus!</p>
   </div>
 </section>
 
@@ -80,6 +88,7 @@ input:focus{border-color:var(--cyan)}
     <button class="btn cyan" id="bShare">Einladungslink teilen</button>
     <ul class="plist" id="plist"></ul>
     <div class="bots"><span>Bots</span><span style="display:flex;gap:10px;align-items:center"><button id="bMinus" aria-label="Weniger Bots">-</button><b id="botN">0</b><button id="bPlus" aria-label="Mehr Bots">+</button></span></div>
+    <div class="cfg" id="lCfg"><div class="bots"><span>Bot-Stärke</span></div><div class="seg" id="segL"><button data-v="0">Leicht</button><button data-v="1">Mittel</button><button data-v="2">Schwer</button></div></div>
     <button class="btn" id="bStart">Spiel starten</button>
     <p class="msg" id="lMsg" role="status" style="color:var(--mute)"></p>
     <button class="btn dark" id="bLeave">Verlassen</button>
@@ -88,14 +97,21 @@ input:focus{border-color:var(--cyan)}
 
 <section id="game" class="scr">
   <canvas id="cv"></canvas>
-  <button id="quit">Verlassen</button>
+  <button id="quit">II Menü</button>
+  <div id="pause"><div class="card">
+    <h1 style="font-size:24px">PAUSE</h1>
+    <p class="sub" id="pInfo">Esc drücken zum Weiterspielen</p>
+    <button class="btn grn" id="pGo">Weiter</button>
+    <button class="btn cyan" id="pSnd">Sound: An</button>
+    <button class="btn pink" id="pMenu">Hauptmenü</button>
+  </div></div>
 </section>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
-const T = 16, GW = 96, GH = 52, WW = GW * T, WH = GH * T, VW = 320, VH = 180;
+const T = 16, GW = 128, GH = 64, WW = GW * T, WH = GH * T, VW = 288, VH = 162;
 const KILLS = 20, LIMIT = 240 * 60, PFX = 'cillsarena-';
 const GRAV = 0.18, JUMP = -3.75, RUN = 1.6, MAXF = 4.8, HOOK = 240;
 const COLORS = [['#ff6f91', 1], ['#6fe3ff', 1], ['#ffd23f', 1], ['#8fd651', 1], ['#b98cff', 2], ['#ff9a3d', 3], ['#f4ecff', 4], ['#e8453c', 6], ['#2ee6b8', 8], ['#8a90a6', 10]];
@@ -106,8 +122,22 @@ const WEAP = {
   m: { n: 'MINIGUN', cd: 3, dmg: 7, sp: 5, spr: 0.16, pel: 1, ammo: 160, c: '#ffd23f', kb: 0.25 },
   r: { n: 'RAKETENWERFER', cd: 55, dmg: 0, sp: 3.6, spr: 0, pel: 1, ammo: 6, c: '#ff6f91', kb: 0, boom: 1, life: 200 },
   l: { n: 'LASER', cd: 45, dmg: 90, sp: 14, spr: 0, pel: 1, ammo: 5, c: '#6fe3ff', kb: 1.8, life: 70 },
+  g: { n: 'GRANATWERFER', cd: 45, dmg: 0, sp: 4.2, spr: 0.02, pel: 1, ammo: 6, c: '#5fb83f', kb: 0, boom: 1, gr: 0.13, bn: 1, life: 80 },
+  f: { n: 'FLAMMENWERFER', cd: 2, dmg: 3, sp: 3.4, spr: 0.2, pel: 1, ammo: 150, c: '#ff7a2f', kb: 0.12, life: 24, fl: 1 },
+  p: { n: 'PLASMA', cd: 22, dmg: 28, sp: 3.4, spr: 0.02, pel: 1, ammo: 14, c: '#b98cff', kb: 0.8, life: 120, pc: 1 },
+  c: { n: 'ARMBRUST', cd: 30, dmg: 55, sp: 8.5, spr: 0, pel: 1, ammo: 10, c: '#c58b4a', kb: 1, life: 110, gr: 0.05 },
+  x: { n: 'SCHOCKWELLE', cd: 50, dmg: 16, sp: 5, spr: 0.35, pel: 5, ammo: 7, c: '#e6f2fc', kb: 3.6, life: 15 },
+  u: { n: 'DOPPEL-UZI', cd: 4, dmg: 6, sp: 5.2, spr: 0.1, pel: 1, ammo: 140, c: '#ffe28a', kb: 0.2, dual: 1 },
+  z: { n: 'BLITZ', cd: 30, dmg: 40, sp: 16, spr: 0, pel: 1, ammo: 8, c: '#fff6a0', kb: 1.2, life: 40, pc: 1 },
 };
-const START = ['a', 's', 'k'], DROPS = 'mmrrllhhv';
+const START = ['a', 's', 'k'], DROPS = 'mrlgfpcxuzmrlgfpcxuzhhhvv', SPECIAL = 'mrlgfpcxuz';
+// Bot-Stärke: Streuung, Vorhalten, Reaktionszeit, Feuer-Anteil, Schaden, Tempo
+const DIFF = [
+  { n: 'Leicht', j: 0.62, lead: 0.1, seen: 60, duty: 30, dmg: 0.4, sp: 0.68 },
+  { n: 'Mittel', j: 0.5, lead: 0.25, seen: 48, duty: 40, dmg: 0.5, sp: 0.75 },
+  { n: 'Schwer', j: 0.3, lead: 0.6, seen: 26, duty: 55, dmg: 0.7, sp: 0.88 },
+];
+let botLvl = 1, soundOn = true, paused = false;
 const MAPN = ['Himmelsinseln', 'Ruinen im Wind', 'Säulengarten'], TREEK = ['w', 'b', 'w'];
 const BOTN = ['Byte', 'Pixel', 'Glitch', 'Turbo', 'Blitz', 'Chip', 'Nova'];
 const STREAK = { 2: 'DOPPELKILL', 3: 'TRIPLEKILL', 5: 'AMOKLAUF!', 8: 'UNAUFHALTBAR!', 12: 'GOTTMODUS!' };
@@ -135,6 +165,7 @@ if (qCode) { $('#code').value = qCode.toUpperCase().slice(0, 4); $('#msg').style
 // ---------- Sound ----------
 let AC = null;
 function sfx(f, d = 0.08, type = 'square', v = 0.15, f2 = 0) {
+  if (!soundOn) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
@@ -152,8 +183,8 @@ function genMap(mi) {
   const put = (x, y, w, h, t) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = x + i, Y = y + j; if (X < 0 || X >= H || Y < 0 || Y >= GH) continue; if (t === 1 || !g[Y][X]) g[Y][X] = t; } };
   const free = (x, y, w, h) => { for (let Y = y - 2; Y < y + h + 2; Y++) for (let X = x - 2; X < x + w + 2; X++) if (X >= 0 && X < H && Y >= 0 && Y < GH && g[Y][X]) return false; return true; };
   const place = (x, y, w, h, t) => { if (free(x, y, w, h)) { put(x, y, w, h, t); return true; } return false; };
-  put(H - 11, 46, 11, 4, 1); put(H - 25, 44, 7, 3, 1); put(2, 45, 6, 3, 1);
-  for (const ry of [8, 14, 20, 26, 32, 38]) {
+  put(H - 12, GH - 6, 12, 4, 1); put(H - 28, GH - 8, 8, 3, 1); put(H - 44, GH - 7, 7, 3, 1); put(2, GH - 7, 6, 3, 1);
+  for (let ry = 8; ry < GH - 12; ry += 6) {
     let x = 1 + (R() * 4 | 0);
     while (x < H - 2) {
       const y = ry + (R() * 3 | 0) - 1, br = R() < 0.22, w = br ? 4 + (R() * 4 | 0) : 3 + (R() * 7 | 0), h = br ? 1 : 2 + (R() * 2 | 0);
@@ -246,12 +277,15 @@ function addPickup(ground, t, x, y) {
 }
 function fire(p) {
   const W = WEAP[p.w], mx = p.x + Math.cos(p.a) * 9, my = p.y + 1 + Math.sin(p.a) * 9;
-  for (let i = 0; i < W.pel; i++) {
-    const a = p.a + (Math.random() - 0.5) * W.spr * 2, sp = W.sp * (W.pel > 1 ? 0.85 + Math.random() * 0.3 : 1);
-    G.bullets.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, o: p.id, dmg: W.dmg * (p.bot ? 0.6 : 1), life: W.life || 90, w: p.w });
+  const dm = p.bot ? DIFF[botLvl].dmg : 1;
+  for (let i = 0; i < W.pel * (W.dual ? 2 : 1); i++) {
+    const a = p.a + (Math.random() - 0.5) * W.spr * 2, sp = W.sp * (W.pel > 1 ? 0.85 + Math.random() * 0.3 : 1), off = W.dual ? (i ? 2 : -2) : 0;
+    G.bullets.push({ x: mx - Math.sin(p.a) * off, y: my + Math.cos(p.a) * off, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, o: p.id, dmg: W.dmg * dm, life: W.life || 90, w: p.w, hit: W.pc ? [] : null });
   }
-  if (!p.og) { p.vx -= Math.cos(p.a) * W.kb * 0.8; if ('skl'.includes(p.w)) p.vy -= Math.sin(p.a) * W.kb * 1.2; }
+  if (!p.og) { p.vx -= Math.cos(p.a) * W.kb * 0.8; if ('sklxc'.includes(p.w)) p.vy -= Math.sin(p.a) * W.kb * 1.2; }
+  if (p.w === 'x') { p.vx -= Math.cos(p.a) * 1.4; p.vy -= Math.sin(p.a) * 1.4; }
   if (p.w === 'r') { p.vx -= Math.cos(p.a) * 1.2; p.vy -= Math.sin(p.a) * 1.2; }
+  if (W.fl && G.tick % 3) { p.cd = W.cd; if (p.ammo !== Infinity && --p.ammo <= 0) { p.w = p.ld || 'a'; p.ammo = Infinity; } return; }
   G.ev.push({ t: 'f', o: p.id, w: p.w, x: mx | 0, y: my | 0, a: Math.round(p.a * 100) / 100 });
   p.cd = W.cd;
   if (p.ammo !== Infinity && --p.ammo <= 0) { p.w = p.ld || 'a'; p.ammo = Infinity; }
@@ -284,16 +318,16 @@ function botThink(p) {
   let en = null, ed = 1e9;
   for (const q of G.players.values()) if (q !== p && q.alive) { const d = Math.hypot(q.x - p.x, q.y - p.y) * (los(g, p.x, p.y, q.x, q.y) ? 0.6 : 1); if (d < ed) { ed = d; en = q; } }
   let goal = null;
-  const want = (u) => u.r && (p.hp < 45 ? u.t === 'h' : START.includes(p.w) && 'mrl'.includes(u.t));
+  const want = (u) => u.r && (p.hp < 45 ? u.t === 'h' : START.includes(p.w) && SPECIAL.includes(u.t));
   { let gd = p.hp < 45 ? 320 : 240; for (const u of G.pickups) { if (!want(u)) continue; const d = Math.hypot(u.x - p.x, u.y - p.y); if (d < gd) { gd = d; goal = u; } } }
   const see = en && Math.abs(en.x - p.x) < 165 && Math.abs(en.y - p.y) < 100 && los(g, p.x, p.y + 1, en.x, en.y);
   if (see) {
     b.seen++;
     const W = WEAP[p.w], d = Math.hypot(en.x - p.x, en.y - p.y), tt = d / W.sp;
-    const ex = en.x + en.vx * tt * 0.35, ey = en.y + en.vy * tt * 0.15 + (W.boom ? 6 : 0);
-    I.a = Math.atan2(ey - p.y - 1, ex - p.x) + (Math.random() - 0.5) * 0.42 + Math.sin(b.t * 0.07) * 0.12;
-    const range = p.w === 's' ? 90 : p.w === 'k' || p.w === 'l' ? 170 : 140;
-    if (b.seen > 40 && b.t % 100 < 45 && d < range && !en.inv && !(W.boom && d < 40)) I.f = true;
+    const D = DIFF[botLvl], ex = en.x + en.vx * tt * D.lead, ey = en.y + en.vy * tt * D.lead * 0.4 + (W.boom ? 6 : 0) - (W.gr ? d * W.gr * 0.9 : 0);
+    I.a = Math.atan2(ey - p.y - 1, ex - p.x) + (Math.random() - 0.5) * D.j + Math.sin(b.t * 0.07) * D.j * 0.3;
+    const range = 's fx'.includes(p.w) ? 80 : 'klzc'.includes(p.w) ? 170 : 140;
+    if (b.seen > D.seen && b.t % 100 < D.duty && d < range && !en.inv && !(W.boom && d < 40)) I.f = true;
   } else b.seen = 0;
   // am Haken: hochziehen, oben loslassen und auf die Kante laufen
   if (p.hs) {
@@ -345,10 +379,22 @@ function botThink(p) {
       else if (!(tgt && tgt.y > p.y + 30 && groundBelow(g, ax, p.y, 14))) I.mx = 0;
     }
   }
-  I.mx *= 0.8;
+  I.mx *= DIFF[botLvl].sp;
   if (b.esc > 0) { b.esc--; I.mx = b.ed; }
   else if (b.t % 30 === 0) { if (Math.hypot(p.x - b.lx, p.y - b.ly) < 2 && !see) { b.esc = 40; b.ed = Math.random() < 0.5 ? -1 : 1; if (!tryHook([10, 160], null)) { I.j = true; b.jt = b.t; } } b.lx = p.x; b.ly = p.y; }
   return I;
+}
+// Zielt dorthin, wo der Mauszeiger in der Welt ist (vom Server aus gerechnet) + sanfte Zielhilfe auf nahe Gegner
+function aimFix(p, I) {
+  if (typeof I.tx === 'number') I.a = Math.atan2(I.ty - (p.y + 1), I.tx - p.x);
+  let best = null, bd = 0.075;
+  for (const q of G.players.values()) {
+    if (q === p || !q.alive) continue;
+    const d = Math.hypot(q.x - p.x, q.y - p.y); if (d > 230 || d < 8) continue;
+    let da = Math.abs(Math.atan2(q.y - p.y, q.x - p.x) - I.a); if (da > Math.PI) da = 2 * Math.PI - da;
+    if (da < bd && los(G.grid, p.x, p.y, q.x, q.y)) { bd = da; best = q; }
+  }
+  if (best) I.a = Math.atan2(best.y - (p.y + 1), best.x - p.x);
 }
 function simTick() {
   G.tick++;
@@ -356,6 +402,7 @@ function simTick() {
     if (!p.alive) { const ld = p.bot ? p.bot.ld : p.in.ld; if (--p.resp <= 0 && ld) spawn(p, ld); continue; }
     const I = p.bot ? botThink(p) : p.in;
     if (!p.bot && START.includes(I.ld)) p.ld = I.ld;
+    if (!p.bot) aimFix(p, I);
     step(G.grid, p, I);
     if (p.jev) { p.jev = 0; G.ev.push({ t: 'j', x: p.x | 0, y: (p.y + 6) | 0 }); }
     if (p.hev) { p.hev = 0; if (p.id === 'h' || p.bot) G.ev.push({ t: 'g', o: p.id }); }
@@ -382,17 +429,26 @@ function simTick() {
   }
   bl: for (let i = G.bullets.length - 1; i >= 0; i--) {
     const b = G.bullets[i], W = WEAP[b.w];
+    if (W.gr) b.vy += W.gr;
+    if (W.fl) { b.vx *= 0.96; b.vy = b.vy * 0.96 - 0.03; }
     for (let s = 0; s < 3; s++) {
+      const ox = b.x, oy = b.y;
       b.x += b.vx / 3; b.y += b.vy / 3;
-      if (solidPx(G.grid, b.x, b.y) || b.y > WH + 30 || b.x < 0 || b.x > WW) { if (W.boom) explode(b.x, b.y, b.o); else if (b.y > 0 && b.y < WH) G.ev.push({ t: 'w', x: b.x | 0, y: b.y | 0 }); G.bullets.splice(i, 1); continue bl; }
+      if (solidPx(G.grid, b.x, b.y) || b.y > WH + 30 || b.x < 0 || b.x > WW) {
+        if (W.bn && b.y < WH) { if (solidPx(G.grid, b.x, oy)) b.vx *= -0.55; else b.vy *= -0.45; b.vx *= 0.85; b.x = ox; b.y = oy; break; }
+        if (W.boom) explode(b.x, b.y, b.o); else if (b.y > 0 && b.y < WH && !W.fl) G.ev.push({ t: 'w', x: b.x | 0, y: b.y | 0 });
+        G.bullets.splice(i, 1); continue bl;
+      }
       for (const p of G.players.values()) {
-        if (!p.alive || p.id === b.o || Math.abs(p.x - b.x) > 5 || Math.abs(p.y - b.y) > 7) continue;
-        G.bullets.splice(i, 1);
+        if (!p.alive || p.id === b.o || Math.abs(p.x - b.x) > (W.pc ? 7 : 5) || Math.abs(p.y - b.y) > 7) continue;
+        if (b.hit) { if (b.hit.includes(p.id)) continue; b.hit.push(p.id); }
+        else G.bullets.splice(i, 1);
         if (W.boom) { explode(b.x, b.y, b.o); continue bl; }
-        if (p.inv > 0) continue bl;
-        const n = Math.hypot(b.vx, b.vy);
-        G.ev.push({ t: 'h', x: b.x | 0, y: b.y | 0, v: p.id, o: b.o });
+        if (p.inv > 0) { if (b.hit) continue; continue bl; }
+        const n = Math.hypot(b.vx, b.vy) || 1;
+        if (!W.fl || G.tick % 4 === 0) G.ev.push({ t: 'h', x: b.x | 0, y: b.y | 0, v: p.id, o: b.o });
         hurt(p, b.dmg, b.o, b.vx / n * W.kb * 2.2, -(W.kb * 1.1 + 0.4));
+        if (b.hit) continue;
         continue bl;
       }
     }
@@ -453,7 +509,7 @@ function onMq(topic, buf) {
 
 function startHost(online) {
   mode = 'host'; myId = 'h'; roster.clear(); roster.set('h', meInfo());
-  botCount = online ? 0 : 3;
+  botCount = online ? 0 : soloBots;
   if (!online) { code = ''; beginRound(); return; }
   myKey = rid(8); say('Raum wird erstellt…', 'var(--cyan)');
   mqConnect(() => {
@@ -499,7 +555,7 @@ function handleClient(key, m) {
   else if (m.t === 'i' && c && G) {
     const p = G.players.get(c.id); if (!p) return;
     const n = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
-    p.in = { mx: Math.max(-1, Math.min(1, n(m.mx))), my: Math.max(-1, Math.min(1, n(m.my))), a: n(m.a), f: !!m.f, j: !!m.j, g: !!m.g, ld: START.includes(m.ld) ? m.ld : null };
+    p.in = { mx: Math.max(-1, Math.min(1, n(m.mx))), my: Math.max(-1, Math.min(1, n(m.my))), a: n(m.a), f: !!m.f, j: !!m.j, g: !!m.g, ld: START.includes(m.ld) ? m.ld : null, tx: typeof m.tx === 'number' && isFinite(m.tx) ? m.tx : undefined, ty: n(m.ty) };
   }
 }
 function joinRoom() {
@@ -547,14 +603,14 @@ function reset(keepMsg) {
   const c = mq;
   if (c) { if (mode === 'host' && code) { bcast({ t: 'bye' }, 1); pub('room', '', 1, true); } else if (mode === 'client' && code) pub('c', { t: 'bye', from: myKey }, 1); setTimeout(() => { try { c.end(); } catch {} }, 400); }
   mq = null; mode = null; myId = null; G = null; phase = 'menu'; code = ''; conns.clear(); roster.clear(); roomInfo = null;
-  clearInterval(hbTimer); clearTimeout(endTimer); show('menu'); renderProfile();
+  clearInterval(hbTimer); clearTimeout(endTimer); paused = false; $('#pause').classList.remove('on'); show('menu'); renderProfile();
   if (!keepMsg) say('');
 }
 addEventListener('pagehide', () => { if (mode) reset(true); });
 
 // ---------- Lobby ----------
 function showLobby() {
-  show('lobby');
+  show('lobby'); renderBotCfg();
   $('#lCode').textContent = code;
   const host = mode === 'host';
   $('#bStart').hidden = !host; $('#bMinus').hidden = $('#bPlus').hidden = !host;
@@ -576,7 +632,30 @@ $('#bMinus').onclick = () => { botCount = Math.max(0, botCount - 1); bcast(roste
 $('#bPlus').onclick = () => { botCount = Math.min(7, botCount + 1); bcast(rosterMsg()); renderLobby(); };
 $('#bStart').onclick = () => beginRound();
 $('#bLeave').onclick = () => reset();
-$('#quit').onclick = () => reset();
+$('#quit').onclick = () => setPause(true);
+function setPause(on) {
+  paused = on && (phase === 'game' || phase === 'end');
+  $('#pause').classList.toggle('on', paused);
+  $('#pInfo').textContent = mode === 'host' && !code ? 'Spiel angehalten – Esc zum Weiterspielen' : 'Online läuft das Spiel weiter!';
+  $('#pSnd').textContent = 'Sound: ' + (soundOn ? 'An' : 'Aus');
+  keys.clear(); mouse.down = mouse.right = false;
+}
+$('#pGo').onclick = () => setPause(false);
+$('#pSnd').onclick = () => { soundOn = !soundOn; SV('snd', soundOn); setPause(true); };
+$('#pMenu').onclick = () => { setPause(false); reset(); };
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && (phase === 'game' || phase === 'end')) { e.preventDefault(); setPause(!paused); } });
+// Bot-Stärke + Anzahl (Menü und Lobby)
+soundOn = LS('snd', true); botLvl = Math.max(0, Math.min(2, LS('bl', 1) | 0));
+let soloBots = Math.max(1, Math.min(7, LS('sb', 3) | 0));
+function renderBotCfg() {
+  for (const id of ['#segM', '#segL']) for (const b of document.querySelectorAll(id + ' button')) b.classList.toggle('on', +b.dataset.v === botLvl);
+  $('#soloN').textContent = soloBots;
+  const L = $('#lCfg'); if (L) L.hidden = mode !== 'host';
+}
+for (const id of ['#segM', '#segL']) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; botLvl = +b.dataset.v; SV('bl', botLvl); renderBotCfg(); });
+$('#sMinus').onclick = () => { soloBots = Math.max(1, soloBots - 1); SV('sb', soloBots); renderBotCfg(); };
+$('#sPlus').onclick = () => { soloBots = Math.min(7, soloBots + 1); SV('sb', soloBots); renderBotCfg(); };
+renderBotCfg();
 $('#bShare').onclick = async () => {
   const url = location.origin + location.pathname + '?r=' + code, b = $('#bShare');
   try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'Pixel Arena', text: 'Komm in meine Pixel Arena! Code: ' + code, url }); return; } await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert!'; }
@@ -773,8 +852,15 @@ const GUNS = {
   m: { s: ['.yyyyyyyyyyd', 'dyyyyyyyyyyd', 'dddd.dd.....', '...ddd......'], px: 3, py: 1 },
   r: { s: ['....rrrrrrrrro', 'dddddrrrrrrrro', '.dd...dd......'], px: 4, py: 1 },
   l: { s: ['...ccccccccccw', 'dddddddddddddc', '.dd..cc.......', '.dd...........'], px: 3, py: 1 },
+  g: { s: ['...eeeeeeed', 'ddeeeeeeeed', '.dd..ee....', '.dd........'], px: 3, py: 1 },
+  f: { s: ['.....dddd...', 'bbbddddddfff', '.dd..rr.....', '.....rr.....'], px: 3, py: 1 },
+  p: { s: ['...vvvvvv..', 'ddvvwvvvvvw', '.dd.vvv....', '.dd........'], px: 3, py: 1 },
+  c: { s: ['.........h', 'bbbbdddddh', '.dd......h', '.........h'], px: 3, py: 1 },
+  x: { s: ['..ccccc...', 'ddcwwwwccc', '.dd.ccccc.', '.dd.......'], px: 3, py: 1 },
+  u: { s: ['..ddddd', 'ddyyyyy', '.d.....', '..ddddd', 'ddyyyyy', '.d.....'], px: 2, py: 2 },
+  z: { s: ['...zzzzzzw', 'dddyzyzyzz', '.dd.......', '.dd.......'], px: 3, py: 1 },
 };
-const GPAL = { g: '#d3d7e0', d: '#555a6b', y: '#ffd23f', b: '#9a5a2e', c: '#6fe3ff', w: '#ffffff', r: '#d8433a', o: '#ff9a3d' };
+const GPAL = { g: '#d3d7e0', d: '#555a6b', y: '#ffd23f', b: '#9a5a2e', c: '#6fe3ff', w: '#ffffff', r: '#d8433a', o: '#ff9a3d', e: '#5fb83f', f: '#ff7a2f', v: '#b98cff', h: '#c58b4a', z: '#fff6a0' };
 for (const k in GUNS) {
   const s = GUNS[k].s, len = Math.max(...s.map((r) => r.length)), W = len + 2, H = s.length + 2, c = mk(W, H), g = c.getContext('2d');
   const at = (x, y) => s[y]?.[x] && s[y][x] !== '.';
@@ -881,7 +967,7 @@ function showEnd(m) {
 const keys = new Set(), mouse = { x: 0, y: 0, down: false, right: false, used: false }, touch = { mv: null, am: null, hk: null, a: -Math.PI / 2, used: false };
 let facing = 0;
 function pickLd(k) { myLd = k; SV('ld', k); sfx(660, 0.08, 'square', 0.1, 990); }
-const pickerOn = () => phase === 'game' && (!myLd || (curMine && !curMine.al));
+const pickerOn = () => phase === 'game' && !paused && (!myLd || (curMine && !curMine.al));
 let curMine = null;
 addEventListener('keydown', (e) => {
   if (phase !== 'game' && phase !== 'end') return;
@@ -920,14 +1006,16 @@ function readInput(px, py) {
   if (touch.mv) { const dx = touch.mv.x - touch.mv.sx, dy = touch.mv.y - touch.mv.sy; if (Math.abs(dx) > 6) mx = Math.max(-1, Math.min(1, dx / 36)); if (dy < -24) j = true; if (dy > 28) my = 1; }
   if (mx) facing = mx < 0 ? Math.PI : 0;
   let a;
-  if (mouse.used && !touch.used) a = Math.atan2(cam.y + (mouse.y - OY) / S - (py + 1), cam.x + (mouse.x - OX) / S - px);
+  let tx, ty;
+  if (mouse.used && !touch.used) { tx = cam.x + (mouse.x - OX) / S; ty = cam.y + (mouse.y - OY) / S; a = Math.atan2(ty - (py + 1), tx - px); }
   else if (touch.used) {
     a = touch.a;
     if (touch.am) { const dx = touch.am.x - touch.am.sx, dy = touch.am.y - touch.am.sy; if (Math.hypot(dx, dy) > 10) { a = touch.a = Math.atan2(dy, dx); f = true; } }
     if (touch.hk && !touch.am) a = facing === 0 ? -Math.PI / 3 : -Math.PI * 2 / 3;
   } else a = keys.has('KeyF') ? (facing === 0 ? -Math.PI / 3 : -Math.PI * 2 / 3) : facing;
   if (pickerOn()) f = false;
-  return { mx, my, a, f, j, g, ld: myLd };
+  if (paused) return { mx: 0, my: 0, a, f: false, j: false, g: false, ld: myLd };
+  return { mx, my, a, f, j, g, ld: myLd, tx, ty };
 }
 
 // ---------- Schleife ----------
@@ -947,7 +1035,7 @@ function tick(now, draw) {
     acc -= 1000 / 60;
     if (mode === 'host' && G) {
       if (hostP) hostP.in = myIn;
-      if (phase === 'game') simTick();
+      if (phase === 'game' && !(paused && !code)) simTick();
       if (G.tick % 4 === 0 && phase === 'game') { const s = snapCore(); s.t = 's'; s.E = G.ev; G.ev = []; if (code) bcast(s); handleEvents(s.E); }
     } else if (sv && sv.al) {
       if (!me.ok || !me.al) Object.assign(me, body(), { x: sv.x, y: sv.y, vx: sv.vx, vy: sv.vy, ok: true });
@@ -961,7 +1049,7 @@ function tick(now, draw) {
     if (trees.length && Math.random() < 0.15) { const t = trees[Math.random() * trees.length | 0]; if (near(t.x, t.y)) parts.push({ x: t.x + (Math.random() - 0.5) * 70, y: t.y + Math.random() * 20, vx: 0.2 + Math.random() * 0.3, vy: 0.2, l: 220, c: t.c[Math.random() * 2 | 0], g: 0, s: 1, leaf: Math.random() * 6 }); }
   }
   if (sv) me.al = sv.al;
-  if (mode === 'client' && myId && phase === 'game') { sendAcc += dt; if (sendAcc >= 50) { sendAcc = 0; pub('c', { t: 'i', from: myKey, mx: r2(myIn.mx), my: myIn.my, a: r2(myIn.a), f: myIn.f, j: myIn.j, g: myIn.g, ld: myLd }); } }
+  if (mode === 'client' && myId && phase === 'game') { sendAcc += dt; if (sendAcc >= 50) { sendAcc = 0; pub('c', { t: 'i', from: myKey, mx: r2(myIn.mx), my: myIn.my, a: r2(myIn.a), f: myIn.f, j: myIn.j, g: myIn.g, ld: myLd, tx: myIn.tx == null ? undefined : Math.round(myIn.tx), ty: myIn.ty == null ? undefined : Math.round(myIn.ty) }); } }
   if (draw) render(now);
 }
 requestAnimationFrame(frame);
@@ -1029,6 +1117,11 @@ function render(now) {
   for (const [x, y, vx, vy, t] of V.B) {
     const X = x + vx * V.bt, Y = y + vy * V.bt, c = WEAP[t]?.c || '#fff';
     if (!near(X, Y, 10)) continue;
+    const rx = Math.round(X), ry = Math.round(Y);
+    if (t === 'f') { w.globalAlpha = 0.85; w.fillStyle = Math.random() < 0.5 ? '#ffd23f' : '#ff7a2f'; w.fillRect(rx - 1, ry - 1, 3, 3); w.globalAlpha = 1; continue; }
+    if (t === 'p') { w.fillStyle = OUT; w.fillRect(rx - 3, ry - 2, 6, 5); w.fillRect(rx - 2, ry - 3, 4, 7); w.fillStyle = '#b98cff'; w.fillRect(rx - 2, ry - 2, 4, 4); w.fillStyle = '#f0e6ff'; w.fillRect(rx - 1, ry - 1, 2, 2); continue; }
+    if (t === 'g') { w.fillStyle = OUT; w.fillRect(rx - 2, ry - 2, 4, 4); w.fillStyle = Math.floor(performance.now() / 120) % 2 ? '#ff6f91' : '#5fb83f'; w.fillRect(rx - 1, ry - 1, 2, 2); continue; }
+    if (t === 'c' || t === 'z' || t === 'x') { const n = Math.hypot(vx, vy) || 1, len = t === 'z' ? 10 : t === 'x' ? 3 : 6; w.fillStyle = t === 'c' ? '#7a4a2c' : c; for (let k = 0; k < len; k++) w.fillRect(Math.round(X - vx / n * k), Math.round(Y - vy / n * k), t === 'x' ? 3 : 1, t === 'x' ? 3 : 1); if (t === 'c') { w.fillStyle = '#d3d7e0'; w.fillRect(rx, ry, 1, 1); } continue; }
     if (t === 'r') { if (Math.random() < 0.5) parts.push({ x: X - vx, y: Y - vy, vx: (Math.random() - 0.5) * 0.3, vy: -0.1, l: 25, c: Math.random() < 0.5 ? '#c7cbd6' : '#8a8290', g: -0.005, s: 2 }); w.fillStyle = OUT; w.fillRect(Math.round(X) - 2, Math.round(Y) - 2, 5, 4); w.fillStyle = '#d8433a'; w.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 3, 2); w.fillStyle = '#ffd23f'; w.fillRect(Math.round(X - vx * 0.7), Math.round(Y - vy * 0.7), 1, 1); continue; }
     w.fillStyle = c; w.globalAlpha = 0.45; w.fillRect(Math.round(X - vx), Math.round(Y - vy), 2, 2); if (t === 'k' || t === 'l') { w.fillRect(Math.round(X - vx * 2), Math.round(Y - vy * 2), 2, 2); w.fillRect(Math.round(X - vx * 1.5), Math.round(Y - vy * 1.5), 1, 1); }
     w.globalAlpha = 1; w.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 2, 2); w.fillStyle = '#ffffff'; w.fillRect(Math.round(X), Math.round(Y) - 1, 1, 1);
@@ -1074,12 +1167,13 @@ function render(now) {
   cx.drawImage(miniC, mxp, top, mw, mh);
   cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.lineWidth = 1; cx.strokeRect(mxp + CX / T * ms, top + CY / T * ms, VW / T * ms, VH / T * ms);
   for (const p of V.P) { if (!p.al) continue; const me2 = p.id === myId; if (me2 && Math.floor(tt * 4) % 2) continue; cx.fillStyle = me2 ? '#ffd23f' : colOf(p.id); cx.fillRect(mxp + p.x / T * ms - 1.5, top + p.y / T * ms - 1.5, 3, 3); }
-  for (const [, x, y, t] of V.U) if ('mrl'.includes(t)) { cx.fillStyle = '#ffffff'; cx.fillRect(mxp + x / T * ms - 0.5, top + y / T * ms - 0.5, 1.5, 1.5); }
+  for (const [, x, y, t] of V.U) if (SPECIAL.includes(t)) { cx.fillStyle = '#ffffff'; cx.fillRect(mxp + x / T * ms - 0.5, top + y / T * ms - 0.5, 1.5, 1.5); }
   [...V.P].sort((a, b) => b.k - a.k).slice(0, 5).forEach((p, i) => txt(nameOf(p.id).slice(0, 9) + ' ' + p.k, rxm, top + mh + f * 1.7 + i * f * 1.35, f * 0.68, p.id === myId ? '#ffd23f' : colOf(p.id), 'right'));
   feed.forEach((k, i) => { if (now - k.at > 5000) return; txt((k.a && k.a !== k.v ? nameOf(k.a) + (k.f ? ' >> ' : ' > ') : k.f ? 'Abgrund > ' : '') + nameOf(k.v), rxm, top + mh + f * 1.7 + (5.4 + i) * f * 1.25, f * 0.58, '#e3d3ff', 'right'); });
   if (touch.used && phase === 'game') { const hb = hookBtn(); cx.fillStyle = touch.hk ? 'rgba(255,210,63,.75)' : 'rgba(27,16,38,.5)'; cx.beginPath(); cx.arc(hb.x, hb.y, hb.r, 0, 7); cx.fill(); cx.strokeStyle = '#ffd23f'; cx.lineWidth = 3; cx.stroke(); txt('HAKEN', hb.x, hb.y + 5, 9, '#fff8ec', 'center'); }
   for (const k of ['mv', 'am']) { const t = touch[k]; if (!t) continue; cx.strokeStyle = 'rgba(255,255,255,.4)'; cx.lineWidth = 3; cx.beginPath(); cx.arc(t.sx, t.sy, 44, 0, 7); cx.stroke(); cx.fillStyle = k === 'am' ? 'rgba(255,111,145,.6)' : 'rgba(111,227,255,.6)'; const dx = t.x - t.sx, dy = t.y - t.sy, l = Math.min(44, Math.hypot(dx, dy)), an = Math.atan2(dy, dx); cx.beginPath(); cx.arc(t.sx + Math.cos(an) * l, t.sy + Math.sin(an) * l, 18, 0, 7); cx.fill(); }
   if (banner && now - banner.at < 1800) { const k = 1 + Math.max(0, 1 - (now - banner.at) / 150) * 0.6; txt(banner.t, innerWidth / 2, innerHeight * 0.26, f * 2 * k, banner.c, 'center'); }
+  if (mouse.used && !touch.used && !paused && phase === 'game') { const mx2 = Math.round(mouse.x), my2 = Math.round(mouse.y); cx.fillStyle = OUT; cx.fillRect(mx2 - 9, my2 - 2, 7, 4); cx.fillRect(mx2 + 3, my2 - 2, 7, 4); cx.fillRect(mx2 - 2, my2 - 9, 4, 7); cx.fillRect(mx2 - 2, my2 + 3, 4, 7); cx.fillStyle = '#fff8ec'; cx.fillRect(mx2 - 8, my2 - 1, 5, 2); cx.fillRect(mx2 + 4, my2 - 1, 5, 2); cx.fillRect(mx2 - 1, my2 - 8, 2, 5); cx.fillRect(mx2 - 1, my2 + 4, 2, 5); cx.fillStyle = '#ff6f91'; cx.fillRect(mx2 - 1, my2 - 1, 2, 2); }
   if (pickerOn()) drawPicker(now, f, mine);
   else pickRects = [];
   if (innerHeight > innerWidth * 1.2) txt('Handy quer halten!', innerWidth / 2, OY - f * 2, f * 1.2, '#ffd23f', 'center');
