@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* Pixel Arena – Seitenansicht-Arena auf schwebenden Himmelsinseln. Alles selbst gezeichnete Pixelart (Canvas).
-   Host rechnet das Spiel, alle anderen schicken nur Eingaben (WebRTC über PeerJS). */
+   Host rechnet das Spiel, alle anderen schicken nur Eingaben (MQTT über öffentliche Server, wie beim Fragewürfel). */
 :root{--bg:#3a86d9;--panel:rgba(27,16,38,.92);--line:#4b3566;--ink:#fff8ec;--mute:#c9b8e0;--pink:#ff6f91;--cyan:#6fe3ff;--yel:#ffd23f;--grn:#8fd651}
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%;color:var(--ink);font:16px/1.5 'Silkscreen',monospace;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -91,7 +91,7 @@ input:focus{border-color:var(--cyan)}
   <button id="quit">Verlassen</button>
 </section>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -413,102 +413,144 @@ function snapCore() {
 }
 const toP = (t) => ({ id: t[0], x: t[1], y: t[2], a: t[3], hp: t[4], al: t[5], w: t[6], k: t[7], d: t[8], inv: t[9], spd: t[10], am: t[11], st: t[12], rs: t[13], vx: t[14], vy: t[15], og: t[16], hs: t[17], hx: t[18], hy: t[19] });
 
-// ---------- Netzwerk ----------
-let mode = null, peer = null, hostConn = null, myId = null, phase = 'menu', code = '', botCount = 0, mapIdx = 0, endTimer = 0;
+// ---------- Netzwerk: MQTT über öffentliche Server (gleiches System wie beim Fragewürfel) ----------
+// Alle verbinden sich normal über WebSocket mit dem Server – klappt in jedem WLAN, Schulnetz und mit mobilen Daten.
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const TOPIC = 'pixelarena-c1llsh0t/v1/';
+let mode = null, mq = null, myKey = '', myId = null, phase = 'menu', code = '', botCount = 0, mapIdx = 0, endTimer = 0, hbTimer = 0, lastHost = 0, roomInfo = null;
 const conns = new Map(), roster = new Map();
-// STUN + mehrere TURN-Relays (auch über Port 443/TCP), damit es durch Handy-Netze, Schul-WLAN und Firewalls geht
-const PEERCFG = { debug: 0, config: { iceServers: [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:global.stun.twilio.com:3478'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
-] } };
 let nextId = 1;
+const rid = (n) => Array.from({ length: n }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.random() * 32 | 0]).join('');
+const TP = () => TOPIC + code + '/';
+function pub(sub, m, qos = 0, retain = false) { if (mq && mq.connected) { try { mq.publish(TP() + sub, typeof m === 'string' ? m : JSON.stringify(m), { qos, retain }); } catch {} } }
+function bcast(m, qos = 0) { if (mode === 'host' && code) pub('h', m, qos); }
+const toClient = (key, m) => pub('h', { ...m, to: key }, 1);
 function show(id) { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('on', s.id === id); }
 function say(t, c = 'var(--pink)') { const m = $('#msg'); m.style.color = c; m.textContent = t; }
 function saveName() { const n = $('#name').value.trim().slice(0, 12) || 'Spieler' + (Math.random() * 90 + 10 | 0); prof.name = n; SV('name', n); return n; }
 const meInfo = () => ({ name: saveName(), col: prof.col, lvl: lvlOf(prof.xp) });
 const rosterMsg = () => ({ t: 'r', pl: [...roster].map(([id, r]) => [id, r.name, r.col, r.lvl, r.bot ? 1 : 0]), ph: phase, bots: botCount, code });
-function bcast(m) { for (const c of conns.values()) if (c.conn.open) { try { c.conn.send(m); } catch {} } }
 const randCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
+function subs() { if (!mq || !code) return; if (mode === 'host') mq.subscribe([TP() + 'c', TP() + 'room'], { qos: 1 }); else mq.subscribe([TP() + 'h', TP() + 'room'], { qos: 1 }); }
+function mqConnect(onReady, onFail, i = 0) {
+  if (typeof mqtt === 'undefined') return onFail('Die Seite konnte nicht ganz laden. Internet prüfen und neu laden.');
+  if (i >= BROKERS.length) return onFail('Keine Verbindung zum Spiel-Server. Internet prüfen und nochmal versuchen.');
+  let done = false;
+  const c = mqtt.connect(BROKERS[i], { clientId: 'pa_' + myKey + '_' + rid(4), clean: true, reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 20 });
+  const giveUp = setTimeout(() => { if (!done) { done = true; try { c.end(true); } catch {} mqConnect(onReady, onFail, i + 1); } }, 9000);
+  c.on('connect', () => { if (done) { if (mq === c) subs(); return; } done = true; clearTimeout(giveUp); mq = c; c.on('message', onMq); onReady(); });
+  c.on('error', () => {});
+}
+function onMq(topic, buf) {
+  if (!topic.startsWith(TP())) return;
+  const sub = topic.slice(TP().length), txt = buf.toString();
+  if (sub === 'room') { try { roomInfo = txt ? JSON.parse(txt) : null; } catch { roomInfo = null; } return; }
+  let m; try { m = JSON.parse(txt); } catch { return; }
+  if (!m || typeof m !== 'object') return;
+  if (mode === 'host' && sub === 'c' && typeof m.from === 'string') handleClient(m.from.slice(0, 16), m);
+  else if (mode === 'client' && sub === 'h') { if (m.to && m.to !== myKey) return; lastHost = Date.now(); onHostMsg(m); }
+}
 
 function startHost(online) {
   mode = 'host'; myId = 'h'; roster.clear(); roster.set('h', meInfo());
   botCount = online ? 0 : 3;
   if (!online) { code = ''; beginRound(); return; }
-  if (!window.Peer) return say('Online-Bibliothek nicht geladen – Internet prüfen.');
-  say('Raum wird erstellt…', 'var(--cyan)');
-  const tryOpen = () => {
-    code = randCode();
-    peer = new Peer(PFX + code.toLowerCase(), PEERCFG);
-    peer.on('open', () => { say(''); phase = 'lobby'; showLobby(); });
-    peer.on('error', (e) => { if (e.type === 'unavailable-id') { peer.destroy(); tryOpen(); } else if (phase === 'menu') say(e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'Online-Server nicht erreichbar – Internet prüfen und nochmal versuchen.' : 'Fehler: ' + e.type); });
-    peer.on('disconnected', () => { try { peer.reconnect(); } catch {} });
-    peer.on('connection', onConn);
-  };
-  tryOpen();
+  myKey = rid(8); say('Raum wird erstellt…', 'var(--cyan)');
+  mqConnect(() => {
+    const claim = (tries) => {
+      code = randCode(); roomInfo = null; subs();
+      setTimeout(() => {
+        if (mode !== 'host') return;
+        if (roomInfo && Date.now() - (roomInfo.t || 0) < 30000 && tries < 5) { mq.unsubscribe([TP() + 'c', TP() + 'room']); return claim(tries + 1); }
+        pub('room', { t: Date.now() }, 1, true);
+        say(''); phase = 'lobby'; showLobby();
+        hbTimer = setInterval(hostBeat, 2000);
+      }, 1200);
+    };
+    claim(0);
+  }, (err) => { reset(true); say(err); });
 }
-function onConn(conn) {
-  conn.on('data', (m) => {
-    if (!m || typeof m !== 'object') return;
-    const c = conns.get(conn.peer);
-    if (m.t === 'hello' && !c) {
-      if ([...roster.values()].filter((r) => !r.bot).length >= 8) { conn.send({ t: 'full' }); return; }
-      const id = 'c' + nextId++;
-      const col = COLORS.some(([x]) => x === m.col) ? m.col : COLORS[1][0];
-      roster.set(id, { name: String(m.name || 'Spieler').replace(/[\u0000-\u001f]/g, '').slice(0, 12) || 'Spieler', col, lvl: Math.max(1, Math.min(99, m.lvl | 0)) });
-      conns.set(conn.peer, { conn, id });
-      conn.send({ t: 'w', id });
-      if (G && phase !== 'lobby') { G.players.set(id, mkPlayer(id)); conn.send({ t: 'g', m: G.mi }); }
-      bcast(rosterMsg()); renderLobby();
-    } else if (m.t === 'i' && c && G) {
-      const p = G.players.get(c.id); if (!p) return;
-      const n = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
-      p.in = { mx: Math.max(-1, Math.min(1, n(m.mx))), my: Math.max(-1, Math.min(1, n(m.my))), a: n(m.a), f: !!m.f, j: !!m.j, g: !!m.g, ld: START.includes(m.ld) ? m.ld : null };
-    }
-  });
-  conn.on('close', () => {
-    const c = conns.get(conn.peer); if (!c) return;
-    conns.delete(conn.peer); roster.delete(c.id); G?.players.delete(c.id);
-    bcast(rosterMsg()); renderLobby();
-  });
+function hostBeat() {
+  if (mode !== 'host') return;
+  pub('room', { t: Date.now() }, 1, true);
+  if (phase !== 'game') bcast(rosterMsg());
+  const now = Date.now();
+  for (const [key, c] of conns) if (now - c.seen > 9000) dropClient(key);
+}
+function dropClient(key) {
+  const c = conns.get(key); if (!c) return;
+  conns.delete(key); roster.delete(c.id); G?.players.delete(c.id);
+  bcast(rosterMsg(), 1); renderLobby();
+}
+function handleClient(key, m) {
+  const c = conns.get(key);
+  if (c) c.seen = Date.now();
+  if (m.t === 'hello') {
+    if (c) { toClient(key, { t: 'w', id: c.id }); if (G && phase !== 'lobby') toClient(key, { t: 'g', m: G.mi }); return; }
+    if ([...roster.values()].filter((r) => !r.bot).length >= 8) { toClient(key, { t: 'full' }); return; }
+    const id = 'c' + nextId++;
+    const col = COLORS.some(([x]) => x === m.col) ? m.col : COLORS[1][0];
+    roster.set(id, { name: String(m.name || 'Spieler').replace(/[\u0000-\u001f]/g, '').slice(0, 12) || 'Spieler', col, lvl: Math.max(1, Math.min(99, m.lvl | 0)) });
+    conns.set(key, { id, seen: Date.now() });
+    toClient(key, { t: 'w', id });
+    if (G && phase !== 'lobby') { G.players.set(id, mkPlayer(id)); toClient(key, { t: 'g', m: G.mi }); }
+    bcast(rosterMsg(), 1); renderLobby();
+  } else if (m.t === 'bye' && c) dropClient(key);
+  else if (m.t === 'i' && c && G) {
+    const p = G.players.get(c.id); if (!p) return;
+    const n = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+    p.in = { mx: Math.max(-1, Math.min(1, n(m.mx))), my: Math.max(-1, Math.min(1, n(m.my))), a: n(m.a), f: !!m.f, j: !!m.j, g: !!m.g, ld: START.includes(m.ld) ? m.ld : null };
+  }
 }
 function joinRoom() {
   const c = $('#code').value.trim().toUpperCase();
   if (!/^[A-Z]{4}$/.test(c)) return say('Der Code hat 4 Buchstaben.');
-  if (!window.Peer) return say('Online-Bibliothek nicht geladen – Internet prüfen.');
-  mode = 'client'; code = c; say('Verbinde…', 'var(--cyan)');
-  peer = new Peer(PEERCFG);
-  const to = setTimeout(() => { if (mode === 'client' && !myId) { reset(true); say('Keine Verbindung. Stimmt der Code? Ist der Host noch in der Lobby und hat den Tab offen? Sonst blockiert euer Netz die Verbindung – anderes WLAN oder mobile Daten probieren.'); } }, 25000);
-  peer.on('open', () => {
-    hostConn = peer.connect(PFX + c.toLowerCase(), { serialization: 'json' });
-    hostConn.on('open', () => hostConn.send({ t: 'hello', ...meInfo() }));
-    hostConn.on('data', onHostMsg);
-    hostConn.on('error', () => { if (mode === 'client' && !myId) say('Verbindung fehlgeschlagen – nochmal versuchen.'); });
-    const pc = hostConn.peerConnection;
-    if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (pc.iceConnectionState === 'failed' && mode === 'client') { reset(true); say('Euer Netzwerk blockiert die Verbindung. Probiert ein anderes WLAN oder mobile Daten.'); } });
-    hostConn.on('close', () => { if (mode === 'client') { reset(true); say('Verbindung zum Host verloren.'); } });
-  });
-  peer.on('error', (e) => { clearTimeout(to); if (e.type === 'peer-unavailable') say('Raum ' + c + ' nicht gefunden.'); else say('Verbindungsfehler: ' + e.type); reset(true); });
+  mode = 'client'; code = c; myKey = rid(8); roomInfo = null; say('Verbinde…', 'var(--cyan)');
+  mqConnect(() => {
+    subs();
+    let waited = 0;
+    const tryHello = () => {
+      if (mode !== 'client' || myId) return;
+      waited += 1500;
+      if (waited >= 4500 && !roomInfo) { reset(true); say('Raum ' + c + ' nicht gefunden. Stimmt der Code?'); return; }
+      if (roomInfo && Date.now() - (roomInfo.t || 0) > 30000) { reset(true); say('Raum ' + c + ' ist nicht mehr offen.'); return; }
+      if (waited > 20000) { reset(true); say('Der Host antwortet nicht. Ist sein Spiel noch offen?'); return; }
+      if (roomInfo) pub('c', { t: 'hello', from: myKey, ...meInfo() }, 1);
+      setTimeout(tryHello, 1500);
+    };
+    setTimeout(tryHello, 1200);
+    hbTimer = setInterval(() => {
+      if (mode !== 'client') return;
+      if (myId && phase !== 'game') pub('c', { t: 'ping', from: myKey });
+      if (myId && Date.now() - lastHost > 9000) { reset(true); say('Verbindung zum Host verloren.'); }
+    }, 2000);
+  }, (err) => { reset(true); say(err); });
 }
 function onHostMsg(m) {
-  if (!m || typeof m !== 'object') return;
-  if (m.t === 'w') { myId = m.id; say(''); phase = 'lobby'; showLobby(); }
-  else if (m.t === 'full') { say('Raum ist voll (8 Spieler).'); reset(true); }
+  if (m.t === 'w') { if (myId) return; myId = String(m.id); lastHost = Date.now(); say(''); phase = 'lobby'; showLobby(); }
+  else if (!myId) return;
+  else if (m.t === 'full') { reset(true); say('Raum ist voll (8 Spieler).'); }
+  else if (m.t === 'bye') { reset(true); say('Der Host hat das Spiel verlassen.'); }
   else if (m.t === 'r') {
     roster.clear();
     for (const [id, name, col, lvl, bot] of m.pl || []) roster.set(String(id), { name: String(name).slice(0, 12), col: COLORS.some(([x]) => x === col) ? col : '#ffffff', lvl: lvl | 0, bot: !!bot });
     botCount = m.bots | 0; renderLobby();
   }
   else if (m.t === 'g') enterGame(m.m | 0);
-  else if (m.t === 's' && phase === 'game') { prevView = view; view = m; viewT = performance.now(); handleEvents(m.E || []); }
+  else if (m.t === 's') {
+    if (phase !== 'game') { if (phase === 'end' && performance.now() - endAt < 9000) return; enterGame(m.m | 0); }
+    prevView = view; view = m; viewT = performance.now(); handleEvents(m.E || []);
+  }
   else if (m.t === 'e') showEnd(m);
 }
 function reset(keepMsg) {
-  const p = peer; mode = null; peer = null; hostConn = null; myId = null; G = null; phase = 'menu'; conns.clear(); roster.clear();
-  try { p?.destroy(); } catch {}
-  clearTimeout(endTimer); show('menu'); renderProfile();
+  const c = mq;
+  if (c) { if (mode === 'host' && code) { bcast({ t: 'bye' }, 1); pub('room', '', 1, true); } else if (mode === 'client' && code) pub('c', { t: 'bye', from: myKey }, 1); setTimeout(() => { try { c.end(); } catch {} }, 400); }
+  mq = null; mode = null; myId = null; G = null; phase = 'menu'; code = ''; conns.clear(); roster.clear(); roomInfo = null;
+  clearInterval(hbTimer); clearTimeout(endTimer); show('menu'); renderProfile();
   if (!keepMsg) say('');
 }
+addEventListener('pagehide', () => { if (mode) reset(true); });
 
 // ---------- Lobby ----------
 function showLobby() {
@@ -548,14 +590,14 @@ $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(
 
 function beginRound() {
   newGame(mapIdx); mapIdx = (mapIdx + 1) % MAPN.length;
-  bcast(rosterMsg()); bcast({ t: 'g', m: G.mi });
+  bcast(rosterMsg(), 1); bcast({ t: 'g', m: G.mi }, 1);
   enterGame(G.mi);
 }
 function hostEnd() {
   if (phase !== 'game') return;
   const b = [...G.players.values()].map((p) => [p.id, p.k, p.d]).sort((x, y) => y[1] - x[1] || x[2] - y[2]);
   const m = { t: 'e', b, win: b[0]?.[0] };
-  bcast(m); showEnd(m);
+  bcast(m, 1); showEnd(m);
   endTimer = setTimeout(() => { if (mode === 'host') beginRound(); }, 10000);
 }
 
@@ -906,7 +948,7 @@ function tick(now, draw) {
     if (mode === 'host' && G) {
       if (hostP) hostP.in = myIn;
       if (phase === 'game') simTick();
-      if (G.tick % 3 === 0 && phase === 'game') { const s = snapCore(); s.t = 's'; s.E = G.ev; G.ev = []; bcast(s); handleEvents(s.E); }
+      if (G.tick % 4 === 0 && phase === 'game') { const s = snapCore(); s.t = 's'; s.E = G.ev; G.ev = []; if (code) bcast(s); handleEvents(s.E); }
     } else if (sv && sv.al) {
       if (!me.ok || !me.al) Object.assign(me, body(), { x: sv.x, y: sv.y, vx: sv.vx, vy: sv.vy, ok: true });
       me.spd = sv.spd; step(grid, me, myIn);
@@ -919,7 +961,7 @@ function tick(now, draw) {
     if (trees.length && Math.random() < 0.15) { const t = trees[Math.random() * trees.length | 0]; if (near(t.x, t.y)) parts.push({ x: t.x + (Math.random() - 0.5) * 70, y: t.y + Math.random() * 20, vx: 0.2 + Math.random() * 0.3, vy: 0.2, l: 220, c: t.c[Math.random() * 2 | 0], g: 0, s: 1, leaf: Math.random() * 6 }); }
   }
   if (sv) me.al = sv.al;
-  if (mode === 'client' && hostConn?.open && phase === 'game') { sendAcc += dt; if (sendAcc >= 33) { sendAcc = 0; hostConn.send({ t: 'i', mx: r2(myIn.mx), my: myIn.my, a: r2(myIn.a), f: myIn.f, j: myIn.j, g: myIn.g, ld: myLd }); } }
+  if (mode === 'client' && myId && phase === 'game') { sendAcc += dt; if (sendAcc >= 50) { sendAcc = 0; pub('c', { t: 'i', from: myKey, mx: r2(myIn.mx), my: myIn.my, a: r2(myIn.a), f: myIn.f, j: myIn.j, g: myIn.g, ld: myLd }); } }
   if (draw) render(now);
 }
 requestAnimationFrame(frame);
@@ -931,7 +973,7 @@ try {
 function currentView(now) {
   if (mode === 'host' && G) { const s = snapCore(); return { P: s.P.map(toP), B: s.B, U: s.U, tl: s.tl, bt: 0 }; }
   if (!view) return null;
-  const al = Math.min(1, (now - viewT) / 50), prev = new Map((prevView?.P || []).map((t) => [t[0], t]));
+  const al = Math.min(1, (now - viewT) / 66), prev = new Map((prevView?.P || []).map((t) => [t[0], t]));
   const P = view.P.map((t) => { const p = toP(t), q = prev.get(t[0]); if (q && q[5] && p.al && Math.hypot(q[1] - p.x, q[2] - p.y) < 30) { p.x = q[1] + (p.x - q[1]) * al; p.y = q[2] + (p.y - q[2]) * al; } return p; });
   return { P, B: view.B, U: view.U, tl: view.tl, bt: Math.min(3, (now - viewT) / 16.7) };
 }
